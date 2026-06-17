@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; img-src data:; style-src 'unsafe-inline'; connect-src 'none'">
+  <title>age encryptor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2e3147;
+      --accent: #4f7cff;
+      --accent-h: #6b93ff;
+      --text: #e8eaf0;
+      --muted: #8b8fa8;
+      --success: #3ecf8e;
+      --error: #f87171;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 460px;
+    }
+    h1 {
+      margin: 0 0 0.2rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.83rem;
+      margin: 0 0 1.5rem;
+    }
+
+    /* Drop zone */
+    #drop-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.75rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 0.75rem;
+      user-select: none;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(79,124,255,0.06);
+    }
+    #drop-zone:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #drop-zone .icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    #drop-zone p { margin: 0.2rem 0; color: var(--muted); font-size: 0.83rem; }
+    #drop-zone strong { color: var(--accent); }
+
+    /* File name */
+    #file-name {
+      font-size: 0.83rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.4rem 0.75rem;
+      margin-bottom: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: none;
+    }
+    #file-name.visible { display: block; }
+
+    /* Mode segmented control */
+    .mode-row {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+    .mode-label { font-size: 0.8rem; color: var(--muted); margin-right: 0.2rem; }
+    .mode-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.3rem 0.9rem;
+      color: var(--muted);
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .mode-btn:hover { color: var(--text); }
+    .mode-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(79,124,255,0.1);
+      font-weight: 600;
+    }
+
+    /* Fields */
+    .field { margin-bottom: 0.9rem; }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+      font-weight: 500;
+    }
+    .input-row { display: flex; gap: 0.4rem; }
+    input[type=password], input[type=text] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.5rem 0.75rem;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+    input:focus { border-color: var(--accent); }
+    .btn-ghost {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.5rem 0.65rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+    /* Strength */
+    .strength {
+      font-size: 0.73rem;
+      margin-top: 0.3rem;
+      min-height: 1em;
+      color: var(--muted);
+    }
+    .strength.weak  { color: #f87171; }
+    .strength.fair  { color: #fbbf24; }
+    .strength.strong { color: #3ecf8e; }
+
+    /* Action button */
+    #action-btn {
+      display: block;
+      width: 100%;
+      padding: 0.7rem;
+      border: none;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 0.25rem;
+      letter-spacing: 0.01em;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    #action-btn:hover:not(:disabled) { background: var(--accent-h); }
+    #action-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Progress */
+    #progress {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 1rem;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      flex-shrink: 0;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Status */
+    .status { margin-top: 0.75rem; font-size: 0.83rem; min-height: 1.2em; }
+    .status.error   { color: var(--error); }
+    .status.success { color: var(--success); }
+
+    /* Notice */
+    .notice {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.73rem;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .notice strong { color: var(--text); }
+    code {
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+      font-size: 0.9em;
+      background: rgba(255,255,255,0.07);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>age encryptor</h1>
+  <p class="subtitle">Encrypt or decrypt a file with a passphrase &mdash; entirely offline.</p>
+
+  <div id="drop-zone" role="button" tabindex="0" aria-label="Drop a file here, or press Enter to choose">
+    <div class="icon">&#128274;</div>
+    <p><strong>Drop a file here</strong> or click to choose</p>
+    <p>Single file &bull; max 100&thinsp;MB</p>
+  </div>
+  <input type="file" id="file-input" style="display:none" aria-hidden="true" tabindex="-1">
+  <div id="file-name" class="file-name" aria-live="polite"></div>
+
+  <div class="mode-row">
+    <span class="mode-label">Mode:</span>
+    <button class="mode-btn" id="mode-encrypt" aria-pressed="true">Encrypt</button>
+    <button class="mode-btn" id="mode-decrypt" aria-pressed="false">Decrypt</button>
+  </div>
+
+  <div class="field">
+    <label for="passphrase">Passphrase</label>
+    <div class="input-row">
+      <input type="password" id="passphrase" placeholder="Enter passphrase"
+             autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="btn-ghost" id="toggle-pass" type="button">Show</button>
+    </div>
+    <div class="strength" id="strength" aria-live="polite"></div>
+  </div>
+
+  <div class="field" id="confirm-row">
+    <label for="confirm">Confirm passphrase</label>
+    <div class="input-row">
+      <input type="password" id="confirm" placeholder="Re-enter passphrase"
+             autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="btn-ghost" id="toggle-confirm" type="button">Show</button>
+    </div>
+  </div>
+
+  <button id="action-btn" type="button" disabled>Encrypt</button>
+
+  <div id="progress" hidden>
+    <div class="spinner"></div>
+    <span id="stage">Working&hellip;</span>
+  </div>
+
+  <div class="status" id="status" aria-live="assertive"></div>
+
+  <div class="notice">
+    <strong>Privacy:</strong> your file never leaves this device &mdash; all crypto runs locally in your browser.<br>
+    <strong>No recovery:</strong> if you lose the passphrase, the encrypted data is gone permanently.<br>
+    Output is a standard <code>.age</code> file, decryptable by any <code>age</code> tool with the same passphrase.
+  </div>
+</div>
+<script>
+const WORKER_SRC = {{WORKER_SRC}};
+{{APP_JS}}
+</script>
+</body>
+</html>
